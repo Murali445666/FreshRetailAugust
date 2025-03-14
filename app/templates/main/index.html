@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Fresh Retail System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .hero-section {
+        background: linear-gradient(135deg, #0d6efd 0%, #0dcaf0 100%);
+        color: white;
+        padding: 8rem 0;
+        margin-bottom: 4rem;
+    }
+    .featured-product {
+        transition: transform 0.2s;
+    }
+    .featured-product:hover {
+        transform: translateY(-5px);
+    }
+    .category-card {
+        background-color: #f8f9fa;
+        border-radius: 0.5rem;
+        padding: 2rem;
+        text-align: center;
+        transition: transform 0.2s;
+    }
+    .category-card:hover {
+        transform: translateY(-5px);
+    }
+    .category-icon {
+        font-size: 2.5rem;
+        margin-bottom: 1rem;
+        color: #0d6efd;
+    }
+    .price {
+        font-size: 1.25rem;
+        font-weight: bold;
+        color: #198754;
+        margin: 1rem 0;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="jumbotron text-center">
+    <h1 class="display-4">Welcome to Fresh Retail</h1>
+    <p class="lead">Your one-stop shop for all your grocery needs</p>
+    <hr class="my-4">
+    <p>Browse our products or login to start shopping</p>
+    <a class="btn btn-primary btn-lg" href="{{ url_for('main.products') }}" role="button">View Products</a>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Browse Products</h5>
+                <p class="card-text">Explore our wide selection of products across various departments.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Easy Shopping</h5>
+                <p class="card-text">Simple and intuitive interface for a seamless shopping experience.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Secure Checkout</h5>
+                <p class="card-text">Safe and secure payment processing for your peace of mind.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if featured_products %}
+<h2 class="mt-5 mb-4">Featured Products</h2>
+<div class="row">
+    {% for product in featured_products %}
+    <div class="col-md-4 mb-4">
+        <div class="card featured-product">
+            <div class="card-body">
+                <h5 class="card-title">{{ product.product_name }}</h5>
+                <p class="card-text">
+                    Department: {{ product.department.department }}<br>
+                    Aisle: {{ product.aisle.aisle }}
+                </p>
+                <p class="price">${{ "%.2f"|format(product.price) }}</p>
+                {% if current_user.is_authenticated %}
+                <a href="#" class="btn btn-primary">Add to Cart</a>
+                {% else %}
+                <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">Login to Add to Cart</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Categories -->
+<section class="mb-5 mt-5">
+    <h2 class="mb-4">Shop by Category</h2>
+    <div class="row row-cols-2 row-cols-md-4 g-4">
+        {% for department in departments %}
+        <div class="col">
+            <a href="{{ url_for('main.products', department_id=department.department_id) }}" class="text-decoration-none">
+                <div class="category-card">
+                    <div class="category-icon">
+                        <i class="fas fa-shopping-basket"></i>
+                    </div>
+                    <h5 class="mb-0">{{ department.department|title }}</h5>
+                </div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<div class="container">
+    <!-- Why Choose Us -->
+    <section class="mb-5">
+        <h2 class="mb-4">Why Choose Us</h2>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="text-center">
+                    <i class="fas fa-truck fa-3x text-primary mb-3"></i>
+                    <h5>Free Shipping</h5>
+                    <p class="text-muted">On orders over $50</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="text-center">
+                    <i class="fas fa-undo fa-3x text-primary mb-3"></i>
+                    <h5>Easy Returns</h5>
+                    <p class="text-muted">30-day return policy</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="text-center">
+                    <i class="fas fa-lock fa-3x text-primary mb-3"></i>
+                    <h5>Secure Payment</h5>
+                    <p class="text-muted">100% secure checkout</p>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %} 

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}My Orders - Fresh Retail System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .order-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .order-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .status-badge {
+        font-size: 0.9rem;
+    }
+    .order-summary {
+        background-color: #f8f9fa;
+        padding: 1rem;
+        border-radius: 0.5rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Filters Sidebar -->
+    <div class="col-md-3">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Filters</h5>
+                <form id="filterForm" method="GET" action="{{ url_for('main.orders') }}">
+                    <!-- Date Range -->
+                    <div class="mb-3">
+                        <label class="form-label">Date Range</label>
+                        <div class="input-group">
+                            <input type="date" class="form-control" name="start_date" value="{{ request.args.get('start_date', '') }}">
+                            <span class="input-group-text">to</span>
+                            <input type="date" class="form-control" name="end_date" value="{{ request.args.get('end_date', '') }}">
+                        </div>
+                    </div>
+
+                    <!-- Status Filter -->
+                    <div class="mb-3">
+                        <label class="form-label">Status</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="status" value="confirmed" id="statusConfirmed"
+                                {% if 'confirmed' in request.args.getlist('status') %}checked{% endif %}>
+                            <label class="form-check-label" for="statusConfirmed">Confirmed</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="status" value="processing" id="statusProcessing"
+                                {% if 'processing' in request.args.getlist('status') %}checked{% endif %}>
+                            <label class="form-check-label" for="statusProcessing">Processing</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="status" value="shipped" id="statusShipped"
+                                {% if 'shipped' in request.args.getlist('status') %}checked{% endif %}>
+                            <label class="form-check-label" for="statusShipped">Shipped</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="status" value="delivered" id="statusDelivered"
+                                {% if 'delivered' in request.args.getlist('status') %}checked{% endif %}>
+                            <label class="form-check-label" for="statusDelivered">Delivered</label>
+                        </div>
+                    </div>
+
+                    <!-- Sort Options -->
+                    <div class="mb-3">
+                        <label for="sort" class="form-label">Sort By</label>
+                        <select class="form-select" id="sort" name="sort">
+                            <option value="date_desc" {% if request.args.get('sort') == 'date_desc' %}selected{% endif %}>Date (Newest First)</option>
+                            <option value="date_asc" {% if request.args.get('sort') == 'date_asc' %}selected{% endif %}>Date (Oldest First)</option>
+                            <option value="total_desc" {% if request.args.get('sort') == 'total_desc' %}selected{% endif %}>Total (High to Low)</option>
+                            <option value="total_asc" {% if request.args.get('sort') == 'total_asc' %}selected{% endif %}>Total (Low to High)</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Apply Filters</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Orders List -->
+    <div class="col-md-9">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>My Orders</h2>
+            <div class="text-muted">
+                {{ orders|length }} order{{ 's' if orders|length != 1 else '' }}
+            </div>
+        </div>
+
+        {% if orders %}
+            {% for order in orders %}
+            <div class="card order-card mb-4">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h5 class="card-title">Order #{{ order.order_id }}</h5>
+                            <p class="text-muted mb-2">
+                                Placed on {{ order.order_date.strftime('%B %d, %Y') }}
+                            </p>
+                            <span class="badge bg-{{ order.status_color }} status-badge">
+                                {{ order.status|title }}
+                            </span>
+                        </div>
+                        <div class="col-md-6 text-md-end">
+                            <h5 class="mb-2">${{ "%.2f"|format(order.total) }}</h5>
+                            <a href="{{ url_for('main.order_details', order_id=order.order_id) }}" class="btn btn-outline-primary">
+                                View Details
+                            </a>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Order Summary -->
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="order-summary">
+                                <h6 class="mb-3">Order Summary</h6>
+                                <div class="table-responsive">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Product</th>
+                                                <th>Quantity</th>
+                                                <th>Price</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for item in order.items[:3] %}
+                                            <tr>
+                                                <td>{{ item.product.name }}</td>
+                                                <td>{{ item.quantity }}</td>
+                                                <td>${{ "%.2f"|format(item.product.price * item.quantity) }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                            {% if order.items|length > 3 %}
+                                            <tr>
+                                                <td colspan="3" class="text-center">
+                                                    <small class="text-muted">+ {{ order.items|length - 3 }} more items</small>
+                                                </td>
+                                            </tr>
+                                            {% endif %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-end">
+                                <p class="mb-1">Subtotal: ${{ "%.2f"|format(order.subtotal) }}</p>
+                                <p class="mb-1">Tax: ${{ "%.2f"|format(order.tax) }}</p>
+                                <p class="mb-1">Shipping: Free</p>
+                                <hr>
+                                <p class="mb-0"><strong>Total: ${{ "%.2f"|format(order.total) }}</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            <!-- Pagination -->
+            {% if pagination %}
+            <nav aria-label="Page navigation" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% for page in pagination.iter_pages() %}
+                        {% if page %}
+                            <li class="page-item {% if page == pagination.page %}active{% endif %}">
+                                <a class="page-link" href="{{ url_for('main.orders', page=page, **request.args) }}">{{ page }}</a>
+                            </li>
+                        {% else %}
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+            </nav>
+            {% endif %}
+        {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                <p class="text-muted">No orders found</p>
+                <a href="{{ url_for('main.products') }}" class="btn btn-primary">
+                    Start Shopping
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-submit form when sort changes
+    const sortSelect = document.getElementById('sort');
+    if (sortSelect) {
+        sortSelect.addEventListener('change', function() {
+            this.form.submit();
+        });
+    }
+});
+</script>
+{% endblock %} 

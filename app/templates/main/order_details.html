@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Order #{{ order.order_id }} - Fresh Retail System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .order-header {
+        background-color: #f8f9fa;
+        padding: 2rem;
+        border-radius: 0.5rem;
+        margin-bottom: 2rem;
+    }
+    .order-item {
+        transition: transform 0.2s;
+    }
+    .order-item:hover {
+        transform: translateX(5px);
+    }
+    .status-badge {
+        font-size: 1rem;
+        padding: 0.5rem 1rem;
+    }
+    .timeline {
+        position: relative;
+        padding: 2rem 0;
+    }
+    .timeline::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 2px;
+        height: 100%;
+        background-color: #e9ecef;
+    }
+    .timeline-item {
+        position: relative;
+        margin-bottom: 2rem;
+    }
+    .timeline-item::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 1rem;
+        height: 1rem;
+        background-color: #0d6efd;
+        border-radius: 50%;
+        z-index: 1;
+    }
+    .timeline-content {
+        width: 45%;
+        padding: 1rem;
+        background-color: #fff;
+        border-radius: 0.5rem;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .timeline-item:nth-child(odd) .timeline-content {
+        margin-left: auto;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Order Header -->
+    <div class="order-header">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h1 class="h3 mb-2">Order #{{ order.order_id }}</h1>
+                <p class="text-muted mb-0">
+                    Placed on {{ order.order_date.strftime('%B %d, %Y at %I:%M %p') }}
+                </p>
+            </div>
+            <div class="col-md-6 text-md-end">
+                <span class="badge bg-{{ order.status_color }} status-badge">
+                    {{ order.status|title }}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Order Items -->
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">Order Items</h5>
+                    {% for item in order.items %}
+                    <div class="order-item mb-4">
+                        <div class="row align-items-center">
+                            <div class="col-md-2">
+                                <img src="{{ item.product.image_url }}" alt="{{ item.product.name }}" class="img-fluid rounded">
+                            </div>
+                            <div class="col-md-7">
+                                <h6 class="mb-1">{{ item.product.name }}</h6>
+                                <p class="text-muted mb-0">{{ item.product.aisle.name }}</p>
+                            </div>
+                            <div class="col-md-3 text-end">
+                                <p class="mb-1">${{ "%.2f"|format(item.product.price) }}</p>
+                                <p class="text-muted mb-0">Quantity: {{ item.quantity }}</p>
+                                <p class="mb-0"><strong>${{ "%.2f"|format(item.product.price * item.quantity) }}</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Order Timeline -->
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">Order Timeline</h5>
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <div class="timeline-content">
+                                <h6 class="mb-1">Order Placed</h6>
+                                <p class="text-muted mb-0">{{ order.order_date.strftime('%B %d, %Y at %I:%M %p') }}</p>
+                            </div>
+                        </div>
+                        {% if order.status == 'confirmed' %}
+                        <div class="timeline-item">
+                            <div class="timeline-content">
+                                <h6 class="mb-1">Order Confirmed</h6>
+                                <p class="text-muted mb-0">{{ order.confirmed_at.strftime('%B %d, %Y at %I:%M %p') }}</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if order.status == 'processing' %}
+                        <div class="timeline-item">
+                            <div class="timeline-content">
+                                <h6 class="mb-1">Processing</h6>
+                                <p class="text-muted mb-0">{{ order.processing_at.strftime('%B %d, %Y at %I:%M %p') }}</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if order.status == 'shipped' %}
+                        <div class="timeline-item">
+                            <div class="timeline-content">
+                                <h6 class="mb-1">Shipped</h6>
+                                <p class="text-muted mb-0">{{ order.shipped_at.strftime('%B %d, %Y at %I:%M %p') }}</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if order.status == 'delivered' %}
+                        <div class="timeline-item">
+                            <div class="timeline-content">
+                                <h6 class="mb-1">Delivered</h6>
+                                <p class="text-muted mb-0">{{ order.delivered_at.strftime('%B %d, %Y at %I:%M %p') }}</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Order Summary -->
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">Order Summary</h5>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Subtotal</span>
+                        <span>${{ "%.2f"|format(order.subtotal) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Tax</span>
+                        <span>${{ "%.2f"|format(order.tax) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Shipping</span>
+                        <span>Free</span>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between mb-0">
+                        <strong>Total</strong>
+                        <strong>${{ "%.2f"|format(order.total) }}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Shipping Information -->
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">Shipping Information</h5>
+                    <p class="mb-1"><strong>{{ order.shipping_address.name }}</strong></p>
+                    <p class="mb-1">{{ order.shipping_address.street }}</p>
+                    <p class="mb-1">{{ order.shipping_address.city }}, {{ order.shipping_address.state }} {{ order.shipping_address.zip_code }}</p>
+                    <p class="mb-0">{{ order.shipping_address.country }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

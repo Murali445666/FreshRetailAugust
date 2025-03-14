@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Products - Fresh Retail System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .product-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        height: 100%;
+    }
+    .product-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .product-image {
+        height: 200px;
+        object-fit: cover;
+    }
+    .filter-section {
+        background-color: #f8f9fa;
+        padding: 1.5rem;
+        border-radius: 0.5rem;
+        margin-bottom: 2rem;
+    }
+    .filter-title {
+        font-size: 1.1rem;
+        margin-bottom: 1rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid #dee2e6;
+    }
+    .pagination {
+        margin-top: 2rem;
+    }
+    .price {
+        font-size: 1.25rem;
+        font-weight: bold;
+        color: #198754;
+        margin: 1rem 0;
+    }
+    .filters-sidebar {
+        background-color: #f8f9fa;
+        padding: 1.5rem;
+        border-radius: 0.5rem;
+        height: fit-content;
+    }
+    .filter-group {
+        margin-bottom: 1.5rem;
+    }
+    .filter-group:last-child {
+        margin-bottom: 0;
+    }
+    .filter-label {
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <!-- Filters Sidebar -->
+        <div class="col-md-3">
+            <div class="filters-sidebar">
+                <h3 class="h5 mb-4">Filters</h3>
+                <form id="filterForm" method="get" action="{{ url_for('main.products') }}">
+                    <div class="filter-group">
+                        <label for="department" class="filter-label">Department</label>
+                        <select class="form-select" id="department" name="department_id">
+                            <option value="">All Departments</option>
+                            {% for dept in departments %}
+                            <option value="{{ dept.department_id }}" {% if selected_department_id == dept.department_id %}selected{% endif %}>
+                                {{ dept.department|title }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <label for="aisle" class="filter-label">Aisle</label>
+                        <select class="form-select" id="aisle" name="aisle_id">
+                            <option value="">All Aisles</option>
+                            {% for aisle in aisles %}
+                            <option value="{{ aisle.aisle_id }}" {% if selected_aisle_id == aisle.aisle_id %}selected{% endif %}>
+                                {{ aisle.aisle|title }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100">Apply Filters</button>
+                    {% if selected_department_id or selected_aisle_id %}
+                    <a href="{{ url_for('main.products') }}" class="btn btn-outline-secondary w-100 mt-2">Clear Filters</a>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+
+        <!-- Products Grid -->
+        <div class="col-md-9">
+            <h2>Products {% if selected_department_id %}in {{ departments|selectattr('department_id', 'equalto', selected_department_id)|map(attribute='department')|first|title }}{% endif %}</h2>
+            <div class="row">
+                {% for product in products %}
+                <div class="col-md-4 mb-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">{{ product.product_name }}</h5>
+                            <p class="card-text">
+                                Department: {{ product.department.department|title }}<br>
+                                Aisle: {{ product.aisle.aisle|title }}
+                            </p>
+                            <p class="price">${{ "%.2f"|format(product.price) }}</p>
+                            {% if current_user.is_authenticated %}
+                            <a href="#" class="btn btn-primary">Add to Cart</a>
+                            {% else %}
+                            <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">Login to Add to Cart</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="col-12">
+                    <p>No products found.</p>
+                </div>
+                {% endfor %}
+            </div>
+
+            {% if total_pages > 1 %}
+            <nav aria-label="Page navigation" class="pagination">
+                <ul class="pagination justify-content-center">
+                    {% for page in range(1, total_pages + 1) %}
+                    <li class="page-item {% if page == current_page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('main.products', page=page, department_id=selected_department_id, aisle_id=selected_aisle_id) }}">{{ page }}</a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle department change
+    const departmentSelect = document.getElementById('department');
+    const aisleSelect = document.getElementById('aisle');
+    
+    departmentSelect.addEventListener('change', function() {
+        // Clear aisle selection when department changes
+        aisleSelect.value = '';
+        // Submit form
+        document.getElementById('filterForm').submit();
+    });
+    
+    // Handle aisle change
+    aisleSelect.addEventListener('change', function() {
+        document.getElementById('filterForm').submit();
+    });
+
+    // Add to cart functionality
+    const addToCartButtons = document.querySelectorAll('.add-to-cart');
+    addToCartButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const productId = this.dataset.productId;
+            // TODO: Implement add to cart functionality
+            alert('Product added to cart!');
+        });
+    });
+});
+</script>
+{% endblock %} 
