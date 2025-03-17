@@ -2,7 +2,7 @@ import os
 from flask import Flask
 from flask_login import LoginManager
 from dotenv import load_dotenv
-from .extensions import db
+from .extensions import db, login_manager
 
 # Load environment variables
 load_dotenv()
@@ -16,7 +16,7 @@ def create_app(config_name='default'):
     app.config['MYSQL_HOST'] = os.getenv('MYSQL_HOST', 'localhost')
     app.config['MYSQL_USER'] = os.getenv('MYSQL_USER', 'root')
     app.config['MYSQL_PASSWORD'] = os.getenv('MYSQL_PASSWORD', 'root')
-    app.config['MYSQL_DATABASE'] = 'instacart_db'  # Use instacart_db directly
+    app.config['MYSQL_DATABASE'] = 'instacart_db'
     
     # Environment-specific configuration
     if config_name == 'testing':
@@ -34,13 +34,13 @@ def create_app(config_name='default'):
     )
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
     
-    # Initialize extensions with app
+    # Initialize extensions
     db.init_app(app)
-    
-    # Initialize Flask-Login
-    login_manager = LoginManager()
     login_manager.init_app(app)
+    
+    # Set up login manager
     login_manager.login_view = 'auth.login'
+    login_manager.login_message_category = 'info'
     
     @login_manager.user_loader
     def load_user(user_id):
@@ -48,14 +48,19 @@ def create_app(config_name='default'):
         return Users.query.get(int(user_id))
     
     # Register blueprints
-    from .api import api
-    from .main import main
-    from .auth import auth
-    app.register_blueprint(api)
-    app.register_blueprint(main)
-    app.register_blueprint(auth)
+    from .api.routes import api
+    from .main.routes import main
+    from .auth.routes import auth
     
-    # Import models after db initialization to avoid circular imports
+    app.register_blueprint(api, url_prefix='/api/v1')
+    app.register_blueprint(main, url_prefix='/')
+    app.register_blueprint(auth, url_prefix='/auth')
+    
+    # Import models
     from .models import Users, Departments, Aisle, Products, Orders
-        
+    
+    # Create database tables
+    with app.app_context():
+        db.create_all()
+    
     return app

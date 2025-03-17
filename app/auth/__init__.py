@@ -9,4 +9,6 @@ login_manager = LoginManager()
 def load_user(user_id):
     return Users.query.get(int(user_id))
 
-from . import routes 
+from . import routes
+
+__all__ = ['auth'] 

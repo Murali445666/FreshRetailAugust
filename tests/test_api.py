@@ -2,6 +2,7 @@ import os
 import sys
 import unittest
 from werkzeug.security import generate_password_hash
+import pytest
 
 # Add the project root directory to Python path
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,6 +10,36 @@ sys.path.insert(0, project_root)
 
 from app import create_app, db
 from app.models import Users, Orders, Products, Departments, Aisle, OrdersProducts
+
+@pytest.fixture
+def app():
+    app = create_app('testing')
+    return app
+
+@pytest.fixture
+def client(app):
+    return app.test_client()
+
+@pytest.fixture
+def init_database(app):
+    with app.app_context():
+        db.create_all()
+        
+        # Create test user
+        test_user = Users(
+            username='testuser',
+            password_hash='testpassword',  # Store password as plain text
+            email='test@example.com',
+            first_name='Test',
+            last_name='User'
+        )
+        db.session.add(test_user)
+        db.session.commit()
+        
+        yield db
+        
+        db.session.remove()
+        db.drop_all()
 
 class TestAPI(unittest.TestCase):
     def setUp(self):
@@ -23,7 +54,7 @@ class TestAPI(unittest.TestCase):
         self.test_user = Users(
             user_id=1,
             username='testuser',
-            password_hash=generate_password_hash('testpassword'),
+            password_hash='testpassword',
             first_name='Test',
             last_name='User',
             email='test@example.com',
