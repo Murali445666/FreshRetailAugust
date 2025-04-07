@@ -2,7 +2,7 @@ import os
 from flask import Flask
 from flask_login import LoginManager
 from dotenv import load_dotenv
-from .extensions import db, login_manager
+from .extensions import db, login_manager, migrate
 
 # Load environment variables
 load_dotenv()
@@ -37,6 +37,7 @@ def create_app(config_name='default'):
     # Initialize extensions
     db.init_app(app)
     login_manager.init_app(app)
+    migrate.init_app(app, db)
     
     # Set up login manager
     login_manager.login_view = 'auth.login'
@@ -57,10 +58,6 @@ def create_app(config_name='default'):
     app.register_blueprint(auth, url_prefix='/auth')
     
     # Import models
-    from .models import Users, Departments, Aisle, Products, Orders
-    
-    # Create database tables
-    with app.app_context():
-        db.create_all()
+    from .models import Users, Departments, Aisle, Products, Orders, Cart, CartItem
     
     return app
