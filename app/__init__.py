@@ -9,7 +9,9 @@ load_dotenv()
 
 def create_app(config_name='default'):
     # Initialize Flask app
-    app = Flask(__name__)
+    app = Flask(__name__, 
+                static_folder='../static',
+                static_url_path='/static')
     
     # Base configuration
     app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev')
