@@ -35,11 +35,23 @@
                 <ul class="navbar-nav">
                     {% if current_user.is_authenticated %}
                         <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('main.cart') }}">
+                                <i class="fas fa-shopping-cart"></i> Cart
+                                <span id="cart-item-count" class="badge bg-success rounded-pill" style="display: none;">0</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('main.orders') }}">My Orders</a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link" href="{{ url_for('auth.logout') }}">Logout</a>
                         </li>
                     {% else %}
                         <li class="nav-item">
                             <a class="nav-link" href="{{ url_for('auth.login') }}">Login</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.register') }}">Register</a>
                         </li>
                     {% endif %}
                 </ul>
@@ -52,7 +64,10 @@
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
-                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
                 {% endfor %}
             {% endif %}
         {% endwith %}
@@ -66,7 +81,7 @@
     <!-- Footer -->
     <footer class="footer mt-auto py-3 bg-light">
         <div class="container text-center">
-            <span class="text-muted">© 2024 Fresh Retail System. All rights reserved.</span>
+            <span class="text-muted">© {{ "now"|date("Y") }} Fresh Retail System. All rights reserved.</span>
         </div>
     </footer>
 
@@ -74,6 +89,70 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Custom JS -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+    {# This block is for child templates to add their own specific JavaScript #}
     {% block extra_js %}{% endblock %}
+
+    <!-- Global Utility Scripts -->
+    <script>
+        function showTemporaryMessage(message, type = 'info', containerElement, duration = 5000) {
+            if (!containerElement) {
+                console.warn('showTemporaryMessage: containerElement is null or undefined. Message:', message);
+                alert(`${type.toUpperCase()}: ${message}`); // Fallback
+                return;
+            }
+            const messageDiv = document.createElement('div');
+            if (type === 'error') {
+                messageDiv.className = 'alert alert-danger mt-2';
+            } else { // success or info
+                messageDiv.className = 'alert alert-success mt-2';
+            }
+            messageDiv.textContent = message;
+            messageDiv.setAttribute('role', 'alert');
+            containerElement.insertBefore(messageDiv, containerElement.firstChild);
+            setTimeout(() => messageDiv.remove(), duration);
+        }
+
+        function updateCartItemCount() {
+            {% if current_user.is_authenticated %}
+            fetch('/api/v1/cart')
+                .then(response => {
+                    if (!response.ok) {
+                        console.warn('Network response was not ok for cart count update.');
+                        return null;
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    const countBadge = document.getElementById('cart-item-count');
+                    if (countBadge) {
+                        if (data && data.items && data.items.length > 0) {
+                            let totalItems = 0;
+                            data.items.forEach(item => {
+                                totalItems += item.quantity;
+                            });
+                            countBadge.textContent = totalItems;
+                            countBadge.style.display = 'inline-block';
+                        } else {
+                            countBadge.textContent = '0';
+                            countBadge.style.display = 'none';
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.warn('Could not fetch cart count:', error);
+                    const countBadge = document.getElementById('cart-item-count');
+                    if (countBadge) countBadge.style.display = 'none';
+                });
+            {% endif %}
+        }
+
+        function dispatchCartUpdatedEvent() {
+            document.dispatchEvent(new CustomEvent('cartUpdated'));
+        }
+
+        document.addEventListener('DOMContentLoaded', updateCartItemCount);
+        document.addEventListener('cartUpdated', updateCartItemCount);
+    </script>
 </body>
 </html> 

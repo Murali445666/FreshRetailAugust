@@ -8,6 +8,7 @@ class Products(db.Model):
     aisle_id = db.Column(db.Integer, db.ForeignKey('aisles.aisle_id'))
     department_id = db.Column(db.Integer, db.ForeignKey('departments.department_id'))
     price = db.Column(db.Numeric(10, 2))
+    image_url = db.Column(db.String(255), nullable=True)
     
     # Relationships
     aisle = db.relationship('Aisle', back_populates='products')

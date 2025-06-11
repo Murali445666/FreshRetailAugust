@@ -4,21 +4,166 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Fresh Retail System{% endblock %}</title>
-    
     <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon/favicon.ico') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='favicon/apple-touch-icon.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon/favicon-32x32.png') }}">
-    
-    <!-- CSS -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    
-    {% block extra_head %}{% endblock %}
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon/favicon-16x16.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='favicon/site.webmanifest') }}">
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
 </head>
 <body>
-    {% block content %}{% endblock %}
-    
-    <!-- JavaScript -->
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('main.index') }}">Fresh Retail</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('main.products') }}">Products</a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    {% if current_user.is_authenticated %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('main.cart') }}">
+                                <i class="fas fa-shopping-cart"></i> Cart
+                                <span id="cart-item-count" class="badge bg-success rounded-pill" style="display: none;">0</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.logout') }}">Logout</a>
+                        </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.login') }}">Login</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.register') }}">Register</a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Flash Messages -->
+    <div class="container mt-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Main Content -->
+    <main class="container mt-4">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer mt-auto py-3 bg-light">
+        <div class="container text-center">
+            <span class="text-muted">© {{ "now"|date("Y") }} Fresh Retail System. All rights reserved.</span>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Custom JS -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
-    {% block extra_scripts %}{% endblock %}
+
+    {# This block is for child templates to add their own specific JavaScript #}
+    {% block extra_js %}{% endblock %}
+
+    <!-- Global Utility Scripts (Moved here, outside and after the extra_js block) -->
+    <script>
+        function showTemporaryMessage(message, type = 'info', containerElement, duration = 5000) {
+            if (!containerElement) {
+                console.warn('showTemporaryMessage: containerElement is null or undefined. Message:', message);
+                // Fallback to alert if no container
+                alert(`${type.toUpperCase()}: ${message}`);
+                return;
+            }
+            const messageDiv = document.createElement('div');
+            // Using Bootstrap alert classes
+            if (type === 'error') {
+                messageDiv.className = 'alert alert-danger mt-2';
+            } else { // success or info
+                messageDiv.className = 'alert alert-success mt-2';
+            }
+            messageDiv.textContent = message;
+            messageDiv.setAttribute('role', 'alert');
+
+
+            containerElement.insertBefore(messageDiv, containerElement.firstChild);
+            setTimeout(() => messageDiv.remove(), duration);
+        }
+
+        function updateCartItemCount() {
+            {% if current_user.is_authenticated %}
+            fetch('/api/v1/cart')
+                .then(response => {
+                    if (!response.ok) {
+                        // Don't show an error for this, just log it, as it's a background update
+                        console.warn('Network response was not ok for cart count update.');
+                        return null; // Return null to handle in .then()
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    const countBadge = document.getElementById('cart-item-count');
+                    if (countBadge) { // Ensure badge element exists
+                        if (data && data.items && data.items.length > 0) {
+                            let totalItems = 0;
+                            data.items.forEach(item => {
+                                totalItems += item.quantity;
+                            });
+                            countBadge.textContent = totalItems;
+                            countBadge.style.display = 'inline-block';
+                        } else {
+                            countBadge.textContent = '0';
+                            countBadge.style.display = 'none';
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.warn('Could not fetch cart count:', error);
+                    const countBadge = document.getElementById('cart-item-count');
+                    if (countBadge) {
+                        countBadge.style.display = 'none';
+                    }
+                });
+            {% endif %}
+        }
+
+        function dispatchCartUpdatedEvent() {
+            const event = new CustomEvent('cartUpdated');
+            document.dispatchEvent(event);
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            updateCartItemCount(); // Initial update on page load
+
+            // Listen for custom event to update cart count after cart operations
+            document.addEventListener('cartUpdated', function() {
+                updateCartItemCount();
+            });
+        });
+    </script>
 </body>
-</html> 
+</html>

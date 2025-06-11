@@ -1,6 +1,8 @@
 from flask import render_template, request, redirect, url_for, flash, current_app
+from flask_login import login_required, current_user
 from . import main
-from ..models import Products, Departments, Aisle
+from ..extensions import db  # Import db directly from extensions
+from ..models import Products, Departments, Aisle, Orders, OrdersProducts # Models are fine from ..models
 
 @main.route('/')
 def index():
@@ -61,5 +63,29 @@ def checkout():
     return render_template('main/checkout.html')
 
 @main.route('/orders')
+@login_required
 def orders():
-    return render_template('main/orders.html') 
+    """Display orders for the logged-in user."""
+    user_orders = Orders.query.filter_by(user_id=current_user.user_id).order_by(Orders.order_number.desc()).all()
+    
+    orders_data = []
+    if user_orders:
+        for order in user_orders:
+            # Fetch products for each order
+            # Assuming OrdersProducts links orders to products
+            # and Products table has product_name
+            order_items = db.session.query(
+                Products.product_name
+            ).join(
+                OrdersProducts, OrdersProducts.product_id == Products.product_id
+            ).filter(
+                OrdersProducts.order_id == order.order_id
+            ).all()
+            
+            product_names = [item.product_name for item in order_items]
+            orders_data.append({
+                'order': order,
+                'product_names': product_names
+            })
+            
+    return render_template('main/orders.html', orders_data=orders_data)

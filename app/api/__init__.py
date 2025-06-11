@@ -10,4 +10,4 @@ def health_check():
     return jsonify({'status': 'ok'})
 
 # Import routes after Blueprint is created to avoid circular imports
-from .routes import *  # This will import all routes from routes.py
+from .routes import api # This will import the main api blueprint

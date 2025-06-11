@@ -1,11 +1,27 @@
 import os
 from flask import Flask
-from flask_login import LoginManager
 from dotenv import load_dotenv
 from .extensions import db, login_manager, migrate
+import datetime
 
 # Load environment variables
 load_dotenv()
+
+# Custom Jinja2 filter for date formatting
+def format_datetime(value, fmt='%Y-%m-%d %H:%M:%S'):
+    """
+    Formats a datetime object or the string "now".
+    If 'value' is "now", it uses the current UTC datetime.
+    """
+    if value == "now":
+        dt_obj = datetime.datetime.utcnow()
+    elif isinstance(value, (datetime.datetime, datetime.date)):
+        dt_obj = value
+    else:
+        return value # Return as is if not a recognized type or "now"
+    
+    return dt_obj.strftime(fmt)
+
 
 def create_app(config_name='default'):
     # Initialize Flask app
@@ -61,5 +77,8 @@ def create_app(config_name='default'):
     
     # Import models
     from .models import Users, Departments, Aisle, Products, Orders, Cart, CartItem
+    
+    # Register custom Jinja2 filters
+    app.jinja_env.filters['date'] = format_datetime
     
     return app
