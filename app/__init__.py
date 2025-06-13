@@ -1,6 +1,6 @@
 import os
-from flask import Flask
 from dotenv import load_dotenv
+from flask import Flask, send_from_directory
 from .extensions import db, login_manager, migrate
 import datetime
 
@@ -75,6 +75,16 @@ def create_app(config_name='default'):
     app.register_blueprint(main, url_prefix='/')
     app.register_blueprint(auth, url_prefix='/auth')
     
+    # Define the root directory for external product images.
+    # This directory should contain subfolders named by product_id,
+    # e.g., C:/Murali/scrap/Product images for Ecommerce/2334/image.jpg
+    PRODUCT_IMAGES_DIR = os.path.abspath('C:/Murali/scrap/Product images for Ecommerce')
+
+    @app.route('/static/product_images/<path:filename>')
+    def serve_product_image(filename):
+        """Serves product images from the external directory."""
+        return send_from_directory(PRODUCT_IMAGES_DIR, filename)
+
     # Import models
     from .models import Users, Departments, Aisle, Products, Orders, Cart, CartItem
     
