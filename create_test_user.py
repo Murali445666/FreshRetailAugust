@@ -12,7 +12,7 @@ def create_test_user():
         # Create test user
         test_user = Users(
             username='testuser',
-            password_hash='testpass',  # Store password as plain text
+            password_hash='testpass',  # Store as plain text
             first_name='Test',
             last_name='User',
             email='test@example.com',

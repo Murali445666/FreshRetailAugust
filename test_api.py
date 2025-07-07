@@ -1,7 +1,6 @@
 import os
 import sys
 import unittest
-from werkzeug.security import generate_password_hash
 
 # Add the project root directory to Python path
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,7 +22,7 @@ class TestAPI(unittest.TestCase):
         self.test_user = Users(
             user_id=1,
             username='testuser',
-            password_hash=generate_password_hash('testpassword'),
+            password_hash='testpassword',
             first_name='Test',
             last_name='User',
             email='test@example.com',

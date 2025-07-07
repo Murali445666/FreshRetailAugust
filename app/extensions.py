@@ -5,8 +5,3 @@ from flask_migrate import Migrate
 db = SQLAlchemy()
 login_manager = LoginManager()
 migrate = Migrate()
-
-@login_manager.user_loader
-def load_user(user_id):
-    from .models import Users
-    return Users.query.get(int(user_id)) 

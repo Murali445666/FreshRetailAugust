@@ -1,244 +1,155 @@
 {% extends "base.html" %}
 
-{% block title %}Shopping Cart - Fresh Retail System{% endblock %}
+{% block title %}Your Shopping Cart{% endblock %}
 
 {% block extra_css %}
 <style>
-    .cart-item {
-        display: flex;
-        align-items: center;
-        border-bottom: 1px solid #eee;
-        padding: 15px 0;
-    }
-    .cart-item img {
+    .cart-item-img {
         width: 80px;
         height: 80px;
         object-fit: cover;
-        margin-right: 15px;
-        border-radius: 4px;
+        border-radius: 0.25rem;
     }
-    .cart-item-details {
-        flex-grow: 1;
-    }
-    .cart-item-details h5 {
-        margin: 0 0 5px 0;
-        font-size: 1.1em;
-    }
-    .cart-item-price, .cart-item-subtotal {
-        font-size: 0.9em;
-        color: #555;
-    }
-    .cart-item-quantity input {
-        width: 60px;
+    .quantity-input {
+        width: 70px;
         text-align: center;
-        margin: 0 10px;
-    }
-    .cart-item-actions {
-        text-align: right;
     }
     .cart-summary {
-        margin-top: 30px;
-        padding: 20px;
         background-color: #f8f9fa;
-        border-radius: 8px;
-    }
-    .cart-summary h3 {
-        margin-top: 0;
-    }
-    #cart-total {
-        font-size: 1.5em;
-        font-weight: bold;
-    }
-    .empty-cart-message {
-        text-align: center;
-        padding: 50px;
-        font-size: 1.2em;
-        color: #777;
+        padding: 1.5rem;
+        border-radius: 0.5rem;
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container">
-    <h1 class="my-4">Your Shopping Cart</h1>
+<div class="container my-5">
+    <h1>Your Shopping Cart</h1>
 
-    <div id="cart-items-container">
-        <!-- Cart items will be loaded here by JavaScript -->
-        <div class="text-center p-5"><div class="spinner-border text-success" role="status"><span class="visually-hidden">Loading...</span></div></div>
-    </div>
-
-    <div id="cart-summary-section" class="cart-summary" style="display: none;">
-        <h3>Cart Summary</h3>
-        <hr>
-        <div class="d-flex justify-content-between align-items-center">
-            <h4>Total:</h4>
-            <h4 id="cart-total">$0.00</h4>
+    {% if items %}
+    <div class="row mt-4">
+        <div class="col-lg-8">
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col" colspan="2">Product</th>
+                            <th scope="col">Price</th>
+                            <th scope="col">Quantity</th>
+                            <th scope="col">Total</th>
+                            <th scope="col"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr id="cart-item-row-{{ item.product_id }}">
+                            <td>
+                                <img src="{{ url_for('static', filename='product_images/' ~ item.product_id ~ '/000001.jpg') }}" 
+                                     alt="{{ item.product_name }}" 
+                                     class="cart-item-img"
+                                     onerror="this.onerror=null;this.src='{{ url_for('static', filename='product_images/default.jpg') }}';">
+                            </td>
+                            <td>{{ item.product_name }}</td>
+                            <td>${{ '%.2f'|format(item.price) }}</td>
+                            <td>
+                                <input type="number" class="form-control form-control-sm quantity-input update-quantity-btn" 
+                                       value="{{ item.quantity }}" min="1" data-product-id="{{ item.product_id }}">
+                            </td>
+                            <td id="line-total-{{ item.product_id }}">${{ '%.2f'|format(item.line_total) }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-danger remove-item-btn" data-product-id="{{ item.product_id }}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
-        <hr>
-        <div class="d-flex justify-content-between mt-3">
-            <button id="clear-cart-btn" class="btn btn-outline-danger">Clear Cart</button>
-            <a href="{{ url_for('main.checkout') }}" class="btn btn-success btn-lg">Proceed to Checkout</a>
+        <div class="col-lg-4">
+            <div class="cart-summary">
+                <h4 class="mb-3">Cart Summary</h4>
+                <div class="d-flex justify-content-between mb-3">
+                    <span>Subtotal</span>
+                    <strong id="cart-total">${{ '%.2f'|format(total_amount) }}</strong>
+                </div>
+                <div class="d-grid">
+                    <a href="{{ url_for('main.checkout') }}" class="btn btn-primary btn-lg">Proceed to Checkout</a>
+                </div>
+            </div>
         </div>
     </div>
-
-    <div id="empty-cart-placeholder" class="empty-cart-message" style="display: none;">
-        <p>Your cart is currently empty.</p>
+    {% else %}
+    <div class="text-center p-5 border rounded mt-4">
+        <p class="lead">Your cart is empty.</p>
         <a href="{{ url_for('main.products') }}" class="btn btn-primary">Continue Shopping</a>
     </div>
+    {% endif %}
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const cartItemsContainer = document.getElementById('cart-items-container');
-    const cartTotalElement = document.getElementById('cart-total');
-    const cartSummarySection = document.getElementById('cart-summary-section');
-    const emptyCartPlaceholder = document.getElementById('empty-cart-placeholder');
-    const clearCartBtn = document.getElementById('clear-cart-btn');
-
-    function showTemporaryMessage(message, type = 'info', containerElement, duration = 5000) {
-        const messageDiv = document.createElement('div');
-        // Basic styling, adapt to your framework (e.g., Bootstrap classes)
-        messageDiv.style.padding = '10px';
-        messageDiv.style.marginTop = '10px';
-        messageDiv.style.border = '1px solid';
-        messageDiv.style.borderRadius = '4px';
-        messageDiv.textContent = message;
-
-        if (type === 'error') {
-            messageDiv.style.borderColor = '#f5c6cb';
-            messageDiv.style.color = '#721c24';
-            messageDiv.style.backgroundColor = '#f8d7da';
-        } else { // success or info
-            messageDiv.style.borderColor = '#c3e6cb';
-            messageDiv.style.color = '#155724';
-            messageDiv.style.backgroundColor = '#d4edda';
-        }
-
-        containerElement.insertBefore(messageDiv, containerElement.firstChild);
-        setTimeout(() => messageDiv.remove(), duration);
-    }
-
-    function renderCart(data) {
-        cartItemsContainer.innerHTML = ''; // Clear previous items or loading spinner
-
-        if (!data.items || data.items.length === 0) {
-            cartSummarySection.style.display = 'none';
-            emptyCartPlaceholder.style.display = 'block';
-            return;
-        }
-
-        emptyCartPlaceholder.style.display = 'none';
-        cartSummarySection.style.display = 'block';
-
-        data.items.forEach(item => {
-            const itemSubtotal = (item.price_at_addition * item.quantity).toFixed(2);
-            const itemElement = `
-                <div class="cart-item" id="cart-item-${item.product_id}">
-                    <img src="${item.image_url || '{{ url_for('static', filename='product_images/default.jpg') }}'}" alt="${item.name}">
-                    <div class="cart-item-details">
-                        <h5>${item.name}</h5>
-                        <p class="cart-item-price">Price: $${item.price_at_addition.toFixed(2)}</p>
-                    </div>
-                    <div class="cart-item-quantity">
-                        <label for="qty-${item.product_id}">Qty:</label>
-                        <input type="number" id="qty-${item.product_id}" class="form-control form-control-sm item-quantity-input" value="${item.quantity}" min="1" data-product-id="${item.product_id}">
-                    </div>
-                    <div class="cart-item-actions ms-3">
-                        <p class="cart-item-subtotal mb-2">Subtotal: <strong>$${itemSubtotal}</strong></p>
-                        <button class="btn btn-sm btn-outline-secondary update-qty-btn" data-product-id="${item.product_id}">Update</button>
-                        <button class="btn btn-sm btn-danger remove-item-btn ms-2" data-product-id="${item.product_id}">Remove</button>
-                    </div>
-                </div>
-            `;
-            cartItemsContainer.insertAdjacentHTML('beforeend', itemElement);
-        });
-
-        cartTotalElement.textContent = `$${data.total_amount.toFixed(2)}`;
-        attachEventListeners();
-    }
-
-    function fetchCartData() {
-        fetch('/api/v1/cart')
-            .then(response => response.json())
-            .then(data => {
-                renderCart(data);
-            })
-            .catch(error => console.error('Error fetching cart:', error));
-    }
-
-    function updateQuantity(productId, newQuantity) {
-        fetch(`/api/v1/cart/items/${productId}`, {
-            method: 'PUT',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ quantity: newQuantity })
+    function updateCart(productId, quantity) {
+        fetch('/api/v1/cart/items', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ product_id: parseInt(productId), quantity: quantity })
         })
         .then(response => response.json())
         .then(data => {
-            if(data.message) {
-                fetchCartData(); // Refresh cart
-                // showTemporaryMessage(data.message, 'success', cartItemsContainer); // Optional success message
-            } else {
-                showTemporaryMessage(data.error || 'Could not update quantity.', 'error', cartItemsContainer);
+            if (data.message) {
+                // Reload the page to show updated totals and items
+                window.location.reload();
+            } else if (data.error) {
+                alert('Error: ' + data.error);
             }
         })
-        .catch(error => console.error('Error updating quantity:', error));
+        .catch(error => console.error('Error updating cart:', error));
     }
 
     function removeItem(productId) {
-        fetch(`/api/v1/cart/items/${productId}`, { method: 'DELETE' })
+        fetch(`/api/v1/cart/items/${productId}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' }
+        })
         .then(response => response.json())
         .then(data => {
-            if(data.message) fetchCartData(); // Refresh cart
-            else showTemporaryMessage(data.error || 'Could not remove item.', 'error', cartItemsContainer);
+            if (data.message) {
+                // Reload the page
+                window.location.reload();
+            } else if (data.error) {
+                alert('Error: ' + data.error);
+            }
         })
-        .catch(error => {
-            console.error('Error removing item:', error);
-            showTemporaryMessage('An error occurred while removing the item.', 'error', cartItemsContainer);
-        });
+        .catch(error => console.error('Error removing item:', error));
     }
 
-    function attachEventListeners() {
-        document.querySelectorAll('.update-qty-btn').forEach(button => {
-            button.addEventListener('click', function() {
-                const productId = this.dataset.productId;
-                const quantityInput = document.getElementById(`qty-${productId}`);
-                const newQuantity = parseInt(quantityInput.value);
-
-                if (isNaN(newQuantity) || newQuantity < 1) {
-                    showTemporaryMessage('Please enter a valid quantity (1 or more).', 'error', cartItemsContainer);
-                    quantityInput.focus(); // Focus the problematic input
-                    return;
-                }
-                updateQuantity(productId, newQuantity);
-            });
+    // Event listeners for quantity changes
+    document.querySelectorAll('.update-quantity-btn').forEach(input => {
+        input.addEventListener('change', function() {
+            const productId = this.dataset.productId;
+            const quantity = parseInt(this.value);
+            if (quantity > 0) {
+                updateCart(productId, quantity);
+            } else {
+                // If user enters 0 or less, remove the item
+                removeItem(productId);
+            }
         });
-
-        document.querySelectorAll('.remove-item-btn').forEach(button => {
-            button.addEventListener('click', function() {
-                removeItem(this.dataset.productId);
-            });
-        });
-    }
-
-    clearCartBtn.addEventListener('click', function() {
-        if (confirm('Are you sure you want to clear your entire cart?')) {
-            fetch('/api/v1/cart', { method: 'DELETE' })
-            .then(response => response.json())
-            .then(data => {
-                if(data.message) fetchCartData(); // Refresh cart
-                else showTemporaryMessage(data.error || 'Could not clear cart.', 'error', cartItemsContainer);
-            })
-            .catch(error => {
-                console.error('Error clearing cart:', error);
-                showTemporaryMessage('An error occurred while clearing the cart.', 'error', cartItemsContainer);
-            });
-        }
     });
 
-    // Initial fetch
-    fetchCartData();
+    // Event listeners for remove buttons
+    document.querySelectorAll('.remove-item-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const productId = this.dataset.productId;
+            if (confirm('Are you sure you want to remove this item?')) {
+                removeItem(productId);
+            }
+        });
+    });
 });
 </script>
 {% endblock %}

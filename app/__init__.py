@@ -63,6 +63,8 @@ def create_app(config_name='default'):
     
     @login_manager.user_loader
     def load_user(user_id):
+        # Import here to break the circular dependency cycle.
+        # This ensures that the app and db are initialized before models are imported.
         from .models.users import Users
         return Users.query.get(int(user_id))
     
@@ -70,10 +72,15 @@ def create_app(config_name='default'):
     from .api.routes import api
     from .main.routes import main
     from .auth.routes import auth
+    from .admin.routes import admin_ui
+    from .api.Cart import cart_bp
+    from .api.Admin import admin_bp as admin_api_bp
     
     app.register_blueprint(api, url_prefix='/api/v1')
     app.register_blueprint(main, url_prefix='/')
     app.register_blueprint(auth, url_prefix='/auth')
+    app.register_blueprint(cart_bp, url_prefix='/api/v1/cart')
+    app.register_blueprint(admin_api_bp, url_prefix='/api/v1/admin')
     
     # Define the root directory for external product images.
     # This directory should contain subfolders named by product_id,
@@ -85,8 +92,16 @@ def create_app(config_name='default'):
         """Serves product images from the external directory."""
         return send_from_directory(PRODUCT_IMAGES_DIR, filename)
 
-    # Import models
-    from .models import Users, Departments, Aisle, Products, Orders, Cart, CartItem
+    # Initialize the admin interface
+    admin_ui.init_app(app)
+
+    # Register CLI commands
+    from . import commands
+    commands.register_commands(app)
+
+    # The models are imported within their respective routes or in the user_loader.
+    # A global import here is not necessary and can contribute to circular import issues.
+    # from .models import Users, Departments, Aisle, Products, Orders, Cart, CartItem
     
     # Register custom Jinja2 filters
     app.jinja_env.filters['date'] = format_datetime

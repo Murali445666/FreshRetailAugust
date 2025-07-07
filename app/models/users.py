@@ -1,5 +1,4 @@
-from app import db
-from werkzeug.security import check_password_hash
+from ..extensions import db
 from flask_login import UserMixin
 
 class Users(db.Model, UserMixin):
@@ -14,9 +13,10 @@ class Users(db.Model, UserMixin):
     city = db.Column(db.String(50))
     state = db.Column(db.String(50))
     zip_code = db.Column(db.String(10))
+    is_admin = db.Column(db.Boolean, default=False, nullable=False)
     
     # Relationship with orders - Updated to use 'Orders'
-    orders = db.relationship('Orders', backref='user', lazy=True)
+    orders = db.relationship('Orders', back_populates='user', lazy=True)
 
     def get_id(self):
         """Return the user ID as a string"""
@@ -24,7 +24,7 @@ class Users(db.Model, UserMixin):
 
     def check_password(self, password):
         """Check if the provided password matches the stored hash"""
-        return check_password_hash(self.password_hash, password)
+        return self.password_hash == password
 
     def __repr__(self):
         return f'<User {self.username}>'

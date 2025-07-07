@@ -1,193 +1,136 @@
-# c:\Murali\fresh_retail_system\app\api\cart.py
 from flask import Blueprint, jsonify, request
 from flask_login import login_required, current_user
-from ..extensions import db  # Corrected: Import db from extensions
-from ..models import Cart, CartItem, Products
-from sqlalchemy.exc import IntegrityError
+from ..models import Orders, Products, OrdersProducts
+from ..extensions import db
+from sqlalchemy.orm.exc import NoResultFound
 
-cart_bp = Blueprint('cart', __name__, url_prefix='/cart')
+cart_bp = Blueprint('cart_api', __name__, url_prefix='/cart')
 
-def _calculate_cart_total(cart_id):
-    """Helper function to recalculate the total amount for a cart."""
-    cart = Cart.query.get(cart_id)
-    if not cart:
-        return
-    
+def _calculate_cart_total(cart):
+    """Helper function to recalculate the total amount of a cart."""
     total = 0.0
-    for item in cart.items:
-        total += item.price_at_addition * item.quantity
+    for item in cart.products:
+        total += (item.product.price or 0.0) * item.quantity
     cart.total_amount = total
-    db.session.commit()
-
-
-@cart_bp.route('/items', methods=['POST'])
-@login_required
-def add_or_update_cart_item():
-    """Add a product to the cart or update its quantity."""
-    data = request.get_json()
-    if not data or 'product_id' not in data or 'quantity' not in data:
-        return jsonify({'error': 'Missing product_id or quantity'}), 400
-
-    try:
-        product_id = int(data['product_id'])
-        quantity_to_add = int(data['quantity'])
-    except ValueError:
-        return jsonify({'error': 'Invalid product_id or quantity format'}), 400
-
-    if quantity_to_add == 0: # No change if 0 quantity is explicitly sent to add
-        return jsonify({'message': 'No change in cart for quantity 0'}), 200
-
-    product = Products.query.get(product_id)
-    if not product:
-        return jsonify({'error': 'Product not found'}), 404
-    
-    if product.price is None: # Ensure product has a price
-        return jsonify({'error': 'Product price not set'}), 400
-
-    # Find or create a cart for the current user
-    cart = Cart.query.filter_by(user_id=current_user.user_id).first()
-    if not cart:
-        cart = Cart(user_id=current_user.user_id)
-        db.session.add(cart)
-        db.session.commit() # Commit to get cart.cart_id
-
-    # Check if the item is already in the cart
-    cart_item = CartItem.query.filter_by(cart_id=cart.cart_id, product_id=product_id).first()
-
-    if cart_item:
-        # Update existing item's quantity (REQ-ATC-010)
-        cart_item.quantity += quantity_to_add
-        if cart_item.quantity <= 0:
-            db.session.delete(cart_item)
-        else:
-            db.session.add(cart_item)
-    elif quantity_to_add > 0:
-        # Add new item
-        cart_item = CartItem(
-            cart_id=cart.cart_id,
-            product_id=product_id,
-            quantity=quantity_to_add,
-            price_at_addition=float(product.price) # Store current price
-        )
-        db.session.add(cart_item)
-    
-    db.session.commit()
-    _calculate_cart_total(cart.cart_id) # Recalculate cart total
-
-    return jsonify({'message': 'Cart updated successfully', 'cart_id': cart.cart_id}), 200
-
+    return total
 
 @cart_bp.route('', methods=['GET'])
 @login_required
 def view_cart():
-    """View the contents of the current user's cart."""
-    cart = Cart.query.filter_by(user_id=current_user.user_id).first()
+    """
+    View the contents of the current user's cart.
+    Corresponds to: GET /cart
+    """
+    cart = Orders.query.filter_by(user_id=current_user.user_id, status='cart').first()
 
-    if not cart or not cart.items:
-        return jsonify({'message': 'Your cart is empty.', 'items': [], 'total_amount': 0.0}), 200
+    if not cart:
+        return jsonify({'items': [], 'total_amount': 0.0})
 
-    cart_items_data = []
-    for item in cart.items:
-        product = Products.query.get(item.product_id)
-        if product: # Should always be true if data integrity is maintained
-            cart_items_data.append({
-                'product_id': item.product_id,
-                'name': product.product_name,
-                'quantity': item.quantity,
-                'price_at_addition': item.price_at_addition, # Price when item was added
-                'current_price': float(product.price) if product.price is not None else None, # Current product price
-                'image_url': product.image_url,
-                'subtotal': item.price_at_addition * item.quantity
-            })
-        else:
-            # Handle rare case where product might have been deleted
-            # Or log this as an inconsistency
-            pass 
+    cart_items = []
+    for item in cart.products:
+        cart_items.append({
+            'product_id': item.product_id,
+            'product_name': item.product.product_name,
+            'quantity': item.quantity,
+            'price': item.product.price,
+            'line_total': (item.product.price or 0.0) * item.quantity
+        })
 
     return jsonify({
-        'cart_id': cart.cart_id,
-        'items': cart_items_data,
-        'total_amount': cart.total_amount
-    }), 200
+        'items': cart_items,
+        'total_amount': cart.total_amount or 0.0
+    })
 
-@cart_bp.route('/items/<int:product_id>', methods=['PUT'])
+@cart_bp.route('/items', methods=['POST'])
 @login_required
-def update_cart_item_quantity(product_id):
-    """Update the quantity of a specific item in the cart."""
+def add_or_update_item():
+    """
+    Add a product to the cart or update its quantity.
+    Corresponds to: POST /cart/items
+    """
     data = request.get_json()
-    if not data or 'quantity' not in data:
-        return jsonify({'error': 'Missing quantity'}), 400
+    if not data or 'product_id' not in data or 'quantity' not in data:
+        return jsonify({'error': 'Missing product_id or quantity'}), 400
 
-    try:
-        new_quantity = int(data['quantity'])
-    except ValueError:
-        return jsonify({'error': 'Invalid quantity format'}), 400
+    product_id = data['product_id']
+    quantity = int(data['quantity'])
 
-    cart = Cart.query.filter_by(user_id=current_user.user_id).first()
+    product = Products.query.get(product_id)
+    if not product:
+        return jsonify({'error': 'Product not found'}), 404
+
+    # Find or create a cart for the user
+    cart = Orders.query.filter_by(user_id=current_user.user_id, status='cart').first()
     if not cart:
-        return jsonify({'error': 'Cart not found'}), 404
+        cart = Orders(user_id=current_user.user_id, status='cart')
+        db.session.add(cart)
+        db.session.flush() # Flush to get the cart.order_id
 
-    cart_item = CartItem.query.filter_by(cart_id=cart.cart_id, product_id=product_id).first()
+    # Check if the item is already in the cart
+    cart_item = cart.products.filter_by(product_id=product_id).first()
 
-    if not cart_item:
-        return jsonify({'error': 'Item not in cart'}), 404
-
-    if new_quantity <= 0:
-        db.session.delete(cart_item)
-    else:
-        cart_item.quantity = new_quantity
+    if cart_item:
+        if quantity > 0:
+            cart_item.quantity = quantity
+            message = 'Cart item quantity updated.'
+        else:
+            db.session.delete(cart_item)
+            message = 'Cart item removed.'
+    elif quantity > 0:
+        cart_item = OrdersProducts(
+            order_id=cart.order_id,
+            product_id=product_id,
+            quantity=quantity,
+            add_to_cart_order=0,  # Provide a default value
+            reordered=False         # Provide a default value
+        )
         db.session.add(cart_item)
-    
-    db.session.commit()
-    _calculate_cart_total(cart.cart_id)
-
-    if new_quantity <= 0:
-        return jsonify({'message': f'Product ID {product_id} removed from cart.'}), 200
+        message = 'Item added to cart.'
     else:
-        return jsonify({
-            'message': f'Quantity for product ID {product_id} updated to {new_quantity}.',
-            'item': {'product_id': product_id, 'quantity': new_quantity, 'price_at_addition': cart_item.price_at_addition}
-        }), 200
+        return jsonify({'error': 'Quantity must be positive to add a new item.'}), 400
+
+    _calculate_cart_total(cart)
+    db.session.commit()
+
+    return jsonify({'message': message, 'total_amount': cart.total_amount})
 
 @cart_bp.route('/items/<int:product_id>', methods=['DELETE'])
 @login_required
-def remove_cart_item(product_id):
-    """Remove a specific item from the cart."""
-    cart = Cart.query.filter_by(user_id=current_user.user_id).first()
+def remove_item(product_id):
+    """
+    Remove a single item from the cart.
+    Corresponds to: DELETE /cart/items/<int:product_id>
+    """
+    cart = Orders.query.filter_by(user_id=current_user.user_id, status='cart').first()
     if not cart:
         return jsonify({'error': 'Cart not found'}), 404
 
-    cart_item = CartItem.query.filter_by(cart_id=cart.cart_id, product_id=product_id).first()
-
-    if not cart_item:
+    item_to_delete = cart.products.filter_by(product_id=product_id).first()
+    if not item_to_delete:
         return jsonify({'error': 'Item not in cart'}), 404
 
-    db.session.delete(cart_item)
+    db.session.delete(item_to_delete)
+    _calculate_cart_total(cart)
     db.session.commit()
-    _calculate_cart_total(cart.cart_id)
 
-    return jsonify({
-        'message': f'Product ID {product_id} removed from cart successfully.',
-        'cart_id': cart.cart_id,
-        'total_amount': cart.total_amount
-    }), 200
+    return jsonify({'message': 'Item removed successfully', 'total_amount': cart.total_amount})
 
 @cart_bp.route('', methods=['DELETE'])
 @login_required
 def clear_cart():
-    """Clear all items from the current user's cart."""
-    cart = Cart.query.filter_by(user_id=current_user.user_id).first()
-
+    """
+    Remove all items from the cart.
+    Corresponds to: DELETE /cart
+    """
+    cart = Orders.query.filter_by(user_id=current_user.user_id, status='cart').first()
     if not cart:
-        return jsonify({'message': 'Cart not found or already empty.'}), 200 # Or 404 if preferred
+        return jsonify({'error': 'Cart not found'}), 404
 
-    # Delete all items associated with this cart
-    # The cascade='all, delete-orphan' on Cart.items relationship should handle this,
-    # but explicit deletion of CartItems is safer if cascade isn't perfectly set up or understood.
-    CartItem.query.filter_by(cart_id=cart.cart_id).delete()
-    
+    # The cascade="all, delete-orphan" on the relationship handles this
+    for item in cart.products.all():
+        db.session.delete(item)
+
     cart.total_amount = 0.0
-    db.session.add(cart) # To update total_amount
     db.session.commit()
 
-    return jsonify({'message': 'Cart cleared successfully.', 'cart_id': cart.cart_id}), 200
+    return jsonify({'message': 'Cart cleared successfully'})

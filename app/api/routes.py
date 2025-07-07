@@ -23,7 +23,6 @@ api.register_blueprint(departments_bp)
 api.register_blueprint(aisles_bp)
 api.register_blueprint(users_bp)
 api.register_blueprint(orders_bp) # Register the orders blueprint
-api.register_blueprint(cart_bp) # Register the cart blueprint
 
 # Product Routes
 @api.route('/products', methods=['GET'])

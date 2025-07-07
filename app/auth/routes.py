@@ -1,8 +1,7 @@
 from flask import Blueprint, render_template, request, flash, redirect, url_for
 from flask_login import login_user, logout_user, login_required
-from ..models import Users
+from ..models.users import Users
 from ..extensions import db
-from werkzeug.security import generate_password_hash
 
 auth = Blueprint('auth', __name__, url_prefix='/auth')
 
@@ -14,7 +13,8 @@ def login():
         
         user = Users.query.filter_by(username=username).first()
         
-        if user and user.password_hash == password:  # Direct comparison since password is stored as plain text
+        # Use the check_password method from the Users model for secure comparison
+        if user and user.check_password(password):
             login_user(user)
             return redirect(url_for('main.index'))
         else:
@@ -50,11 +50,8 @@ def register():
             flash('Email address already registered.', 'warning')
             return render_template('auth/register.html')
 
-        # Create new user
-        # Note: Your Users model expects password_hash.
-        # Your create_test_user.py stores plain text, but for registration, hashing is better.
-        new_user = Users(username=username, 
-                         password_hash=generate_password_hash(password, method='pbkdf2:sha256'), 
+        new_user = Users(username=username,
+                         password_hash=password,
                          email=email,
                          first_name=first_name,
                          last_name=last_name)

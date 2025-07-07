@@ -55,12 +55,55 @@ def products():
                          selected_aisle_id=aisle_id)
 
 @main.route('/cart')
+@login_required
 def cart():
-    return render_template('main/cart.html')
+    """Display the user's shopping cart."""
+    # Find the user's cart, which is an order with status 'cart'
+    user_cart = Orders.query.filter_by(user_id=current_user.user_id, status='cart').first()
+    
+    cart_items = []
+    total_amount = 0.0
+    
+    if user_cart:
+        # Prepare item details for the template
+        for item in user_cart.products:
+            cart_items.append({
+                'product_id': item.product_id,
+                'product_name': item.product.product_name,
+                'quantity': item.quantity,
+                'price': item.product.price,
+                'line_total': (item.product.price or 0.0) * item.quantity
+            })
+        total_amount = user_cart.total_amount or 0.0
+
+    return render_template('main/cart.html', items=cart_items, total_amount=total_amount)
 
 @main.route('/checkout')
+@login_required
 def checkout():
-    return render_template('main/checkout.html')
+    """Display checkout page with order summary."""
+    user_cart = Orders.query.filter_by(user_id=current_user.user_id, status='cart').first()
+
+    cart_items = []
+    total_amount = 0.0
+
+    if user_cart:
+        # This logic is identical to the /cart route, can be refactored later
+        for item in user_cart.products:
+            cart_items.append({
+                'product_id': item.product_id,
+                'product_name': item.product.product_name,
+                'quantity': item.quantity,
+                'price': item.product.price,
+                'line_total': (item.product.price or 0.0) * item.quantity
+            })
+        total_amount = user_cart.total_amount or 0.0
+
+    if not cart_items:
+        flash("Your cart is empty, can't proceed to checkout.", "warning")
+        return redirect(url_for('main.products'))
+
+    return render_template('main/checkout.html', items=cart_items, total_amount=total_amount)
 
 @main.route('/orders')
 @login_required

@@ -1,8 +1,11 @@
 # c:\Murali\fresh_retail_system\app\api\Orders.py
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, flash, url_for
 from ..models import Orders, OrdersProducts, Products, Users # Ensure all necessary models are imported
 from ..extensions import db # Import db from extensions
 from sqlalchemy.exc import IntegrityError
+from flask_login import login_required, current_user
+import time
+from datetime import datetime
 
 orders_bp = Blueprint('orders_api', __name__, url_prefix='/orders')
 
@@ -123,3 +126,42 @@ def delete_order(order_id):
     order = Orders.query.get_or_404(order_id)
     # ... (implementation for deletion)
     return jsonify({'message': 'Order delete endpoint placeholder - implement if needed'}), 501
+
+@orders_bp.route('/checkout', methods=['POST'])
+@login_required
+def checkout():
+    """Converts the user's active cart into a pending order."""
+    try:
+        # 1. Find the user's active cart
+        cart = Orders.query.filter_by(user_id=current_user.user_id, status='cart').first()
+
+        if not cart:
+            return jsonify({'error': 'No active cart found.'}), 404
+
+        cart_items = cart.products.all()
+        if not cart_items:
+            return jsonify({'error': 'Cannot checkout with an empty cart.'}), 400
+
+        # 2. Lock in prices and calculate final total
+        final_total = 0
+        for item in cart_items:
+            item.price_at_purchase = item.product.price
+            final_total += (item.product.price or 0.0) * item.quantity
+
+        # 3. Update the order record
+        cart.status = 'pending_payment'
+        cart.total_amount = final_total
+        cart.order_number = int(time.time()) # Simple unique order number
+        now = datetime.utcnow()
+        cart.order_dow = now.weekday()
+        cart.order_hour_of_day = now.hour
+        # Note: Calculating days_since_prior_order is a future enhancement
+
+        db.session.commit()
+
+        flash('Your order has been placed successfully!', 'success')
+        return jsonify({'message': 'Checkout successful.', 'redirect_url': url_for('main.orders')})
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'An unexpected error occurred: {str(e)}'}), 500
